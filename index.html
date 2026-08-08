@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Match Game</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .container {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 24px;
+    padding: 28px;
+    width: 100%;
+    max-width: 620px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    color: #fff;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.8rem;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+
+  .subtitle {
+    text-align: center;
+    opacity: 0.8;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+  }
+
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .stat {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .stat-label { font-size: 0.75rem; opacity: 0.75; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-value { font-size: 1.5rem; font-weight: 700; }
+
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  select, button {
+    font-family: inherit;
+    font-size: 0.95rem;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    background: #fff;
+    color: #4c3a86;
+    font-weight: 600;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  select { flex: 1; }
+
+  button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.25); }
+  button:active { transform: translateY(0); }
+
+  .board {
+    display: grid;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .board.size-4x4 { grid-template-columns: repeat(4, 1fr); }
+  .board.size-4x6 { grid-template-columns: repeat(6, 1fr); }
+  .board.size-4x8 { grid-template-columns: repeat(8, 1fr); }
+
+  .card {
+    aspect-ratio: 1;
+    position: relative;
+    cursor: pointer;
+    perspective: 600px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .card-inner {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    backface-visibility: hidden;
+    font-size: 2rem;
+  }
+
+  .card-back {
+    background: linear-gradient(145deg, #ffffff, #e8e6f8);
+    color: #4c3a86;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .card-back::after {
+    content: '?';
+    font-size: 1.6rem;
+    font-weight: 800;
+  }
+
+  .card-face.card-front {
+    background: #fff;
+    transform: rotateY(180deg);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .card.matched .card-front {
+    background: #4ade80;
+    animation: pop 0.4s ease;
+  }
+
+  .card.disabled { pointer-events: none; }
+
+  @keyframes pop {
+    0% { transform: rotateY(180deg) scale(1); }
+    50% { transform: rotateY(180deg) scale(1.15); }
+    100% { transform: rotateY(180deg) scale(1); }
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    backdrop-filter: blur(4px);
+  }
+
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: #fff;
+    color: #333;
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+    max-width: 380px;
+    width: 90%;
+    animation: slideUp 0.4s ease;
+  }
+
+  .modal .emoji { font-size: 4rem; }
+  .modal h2 { margin: 10px 0; color: #4c3a86; }
+  .modal p { margin: 6px 0; font-size: 1rem; }
+  .modal button { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; margin-top: 16px; width: 100%; }
+
+  @keyframes slideUp {
+    from { transform: translateY(40px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .msg {
+    text-align: center;
+    height: 24px;
+    margin-bottom: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .msg.good { color: #a7f3d0; }
+  .msg.bad { color: #fecaca; }
+
+  @media (max-width: 480px) {
+    .container { padding: 18px; }
+    .card-face { font-size: 1.4rem; }
+    .card-back::after { font-size: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Memory Match</h1>
+    <p class="subtitle">Balik kartu dan temukan pasangannya!</p>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Gerakan</div>
+        <div class="stat-value" id="moves">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Pasangan</div>
+        <div class="stat-value" id="pairs">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Waktu</div>
+        <div class="stat-value" id="time">0:00</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <select id="difficulty">
+        <option value="4x4">Mudah (8 pasang)</option>
+        <option value="4x6" selected>Sedang (12 pasang)</option>
+        <option value="4x8">Sulit (16 pasang)</option>
+      </select>
+      <button id="restart">Mulai Ulang</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="emoji">🎉</div>
+      <h2>Selamat!</h2>
+      <p>Semua pasangan ditemukan!</p>
+      <p id="winStats"></p>
+      <button id="playAgain">Main Lagi</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  const EMOJIS = ['🍎', '🍌', '🍇', '🍓', '🍒', '🍍', '🥝', '🍉', '🍋', '🥭', '🍑', '🍊', '🍐', '🥥', '🍈', '🫐'];
+
+  const boardEl = document.getElementById('board');
+  const movesEl = document.getElementById('moves');
+  const pairsEl = document.getElementById('pairs');
+  const timeEl = document.getElementById('time');
+  const msgEl = document.getElementById('msg');
+  const difficultyEl = document.getElementById('difficulty');
+  const restartBtn = document.getElementById('restart');
+  const overlay = document.getElementById('overlay');
+  const winStatsEl = document.getElementById('winStats');
+  const playAgainBtn = document.getElementById('playAgain');
+
+  let cards = [];
+  let flippedCards = [];
+  let moves = 0;
+  let matchedPairs = 0;
+  let totalPairs = 0;
+  let lock = false;
+  let startTime = null;
+  let timerInterval = null;
+  let bestScore = null;
+
+  function getBestKey() {
+    return 'memory-best-' + difficultyEl.value;
+  }
+
+  function buildDeck(rows, cols) {
+    const pairs = (rows * cols) / 2;
+    const faces = EMOJIS.slice(0, pairs);
+    const deck = faces.concat(faces);
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  function startGame() {
+    clearInterval(timerInterval);
+    const [rows, cols] = difficultyEl.value.split('x').map(Number);
+    totalPairs = (rows * cols) / 2;
+    const deck = buildDeck(rows, cols);
+
+    cards = deck.map(function (face) {
+      return { face: face, matched: false };
+    });
+
+    flippedCards = [];
+    moves = 0;
+    matchedPairs = 0;
+    lock = false;
+    startTime = Date.now();
+
+    boardEl.className = 'board size-' + rows + 'x' + cols;
+    boardEl.innerHTML = '';
+    msgEl.textContent = '';
+    msgEl.className = 'msg';
+
+    cards.forEach(function (card, index) {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'card';
+      cardEl.innerHTML =
+        '<div class="card-inner">' +
+          '<div class="card-face card-back"></div>' +
+          '<div class="card-face card-front">' + card.face + '</div>' +
+        '</div>';
+      cardEl.addEventListener('click', function () { handleClick(index, cardEl); });
+      boardEl.appendChild(cardEl);
+    });
+
+    updateStats();
+    timerInterval = setInterval(function () {
+      const s = Math.floor((Date.now() - startTime) / 1000);
+      timeEl.textContent = formatTime(s);
+    }, 500);
+  }
+
+  function formatTime(totalSeconds) {
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  function handleClick(index, el) {
+    const card = cards[index];
+    if (lock || flippedCards.length === 2 || card.matched || el.classList.contains('flipped')) {
+      return;
+    }
+
+    el.classList.add('flipped');
+    flippedCards.push({ index: index, el: el });
+
+    if (flippedCards.length === 2) {
+      moves++;
+      updateStats();
+      checkMatch();
+    }
+  }
+
+  function checkMatch() {
+    const first = cards[flippedCards[0].index];
+    const second = cards[flippedCards[1].index];
+
+    if (first.face === second.face) {
+      first.matched = true;
+      second.matched = true;
+      flippedCards[0].el.classList.add('matched', 'disabled');
+      flippedCards[1].el.classList.add('matched', 'disabled');
+      flippedCards = [];
+      matchedPairs++;
+      pairsEl.textContent = matchedPairs;
+      showMessage('Pasangan cocok!', 'good');
+
+      if (matchedPairs === totalPairs) {
+        gameOver();
+      }
+    } else {
+      lock = true;
+      showMessage('Belum cocok, coba lagi!', 'bad');
+      setTimeout(function () {
+        flippedCards[0].el.classList.remove('flipped');
+        flippedCards[1].el.classList.remove('flipped');
+        flippedCards = [];
+        lock = false;
+        if (msgEl.textContent === 'Belum cocok, coba lagi!') {
+          msgEl.textContent = '';
+        }
+      }, 800);
+    }
+  }
+
+  function gameOver() {
+    clearInterval(timerInterval);
+    const seconds = Math.floor((Date.now() - startTime) / 1000);
+    const key = getBestKey();
+
+    if (bestScore === null || moves < bestScore) {
+      bestScore = moves;
+      try { localStorage.setItem(key, String(bestScore)); } catch (e) {}
+    }
+
+    winStatsEl.textContent = 'Gerakan: ' + moves + ' | Waktu: ' + formatTime(seconds) +
+      ' | Terbaik: ' + bestScore;
+    overlay.classList.add('show');
+  }
+
+  function updateStats() {
+    movesEl.textContent = moves;
+    pairsEl.textContent = matchedPairs;
+  }
+
+  function showMessage(text, type) {
+    msgEl.textContent = text;
+    msgEl.className = 'msg ' + type;
+  }
+
+  function loadBest() {
+    const key = getBestKey();
+    try {
+      const stored = localStorage.getItem(key);
+      bestScore = stored === null ? null : parseInt(stored, 10);
+    } catch (e) {
+      bestScore = null;
+    }
+  }
+
+  difficultyEl.addEventListener('change', function () {
+    loadBest();
+    startGame();
+  });
+
+  restartBtn.addEventListener('click', startGame);
+  playAgainBtn.addEventListener('click', function () {
+    overlay.classList.remove('show');
+    startGame();
+  });
+
+  loadBest();
+  startGame();
+})();
+</script>
+</body>
+</html>
