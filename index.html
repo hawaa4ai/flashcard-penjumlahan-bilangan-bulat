@@ -405,6 +405,86 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  /* Auth */
+  .auth-card {
+    text-align: center;
+    padding: 32px 24px;
+  }
+
+  .auth-emoji { font-size: 3.5rem; margin-bottom: 12px; }
+  .auth-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 4px; color: var(--text-dark); }
+  .auth-subtitle { font-size: 0.9rem; color: #666; margin-bottom: 20px; }
+
+  .auth-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    background: #f0f0f0;
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .auth-tab {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .auth-tab.active {
+    background: #fff;
+    color: var(--mountain-back);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+  .auth-form { display: none; flex-direction: column; gap: 10px; }
+  .auth-form.active { display: flex; }
+
+  .auth-form input {
+    padding: 12px 14px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-family: inherit;
+  }
+
+  .auth-form input:focus {
+    outline: none;
+    border-color: var(--mountain-mid);
+    box-shadow: 0 0 0 3px rgba(74, 124, 40, 0.12);
+  }
+
+  .auth-btn { margin-top: 4px; }
+
+  .auth-error {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: var(--danger);
+    min-height: 1.2em;
+  }
+
+  .logout-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.2);
+    color: #fff;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .logout-btn:hover { background: rgba(0,0,0,0.35); }
+
   /* Responsive */
   @media (max-width: 480px) {
     .app { border-radius: 16px; }
@@ -419,11 +499,42 @@
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <h1>🏔️ Naik Gunung</h1>
-    <div class="level-name" id="levelName">Level 1: Puncak Bukit</div>
-  </header>
+  <!-- Auth Screen -->
+  <div class="screen active" id="authScreen">
+    <div class="auth-card">
+      <div class="auth-emoji">🏔️</div>
+      <div class="auth-title">Naik Gunung</div>
+      <div class="auth-subtitle">Masuk untuk menyimpan progresmu</div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login')">Masuk</button>
+        <button class="auth-tab" onclick="switchAuthTab('register')">Daftar</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="auth-form active">
+        <input type="email" id="loginEmail" placeholder="Email" required autocomplete="email" />
+        <input type="password" id="loginPassword" placeholder="Kata Sandi" required autocomplete="current-password" />
+        <button type="submit" class="btn-primary auth-btn">Masuk</button>
+        <button type="button" class="btn-secondary auth-btn" onclick="guestLogin()">Masuk sebagai Tamu</button>
+      </form>
+
+      <form id="registerForm" onsubmit="handleRegister(event)" class="auth-form">
+        <input type="email" id="registerEmail" placeholder="Email" required autocomplete="email" />
+        <input type="password" id="registerPassword" placeholder="Kata Sandi" required autocomplete="new-password" minlength="6" />
+        <button type="submit" class="btn-primary auth-btn">Daftar</button>
+      </form>
+
+      <div id="authError" class="auth-error"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="app" id="mainApp" style="display:none;">
+    <header>
+      <h1>🏔️ Naik Gunung</h1>
+      <div class="level-name" id="levelName">Level 1: Puncak Bukit</div>
+      <button class="logout-btn" onclick="logout()" title="Keluar">Keluar</button>
+    </header>
 
   <main>
     <!-- Mountain Progress -->
@@ -484,6 +595,122 @@
     </div>
   </main>
 </div>
+
+<script src="firebase-config.js"></script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const app = initializeApp(window.firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  window.firebaseApp = { app, auth, db };
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      window.currentUser = user;
+      loadProgressFromFirebase(user.uid);
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'flex';
+    } else {
+      window.currentUser = null;
+      document.getElementById('authScreen').style.display = 'block';
+      document.getElementById('mainApp').style.display = 'none';
+    }
+  });
+
+  window.switchAuthTab = (tab) => {
+    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById(tab === 'login' ? 'loginForm' : 'registerForm').classList.add('active');
+    document.getElementById('authError').textContent = '';
+  };
+
+  window.handleLogin = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const errorEl = document.getElementById('authError');
+    try {
+      await signInWithEmailAndPassword(window.firebaseApp.auth, email, password);
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  };
+
+  window.handleRegister = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('registerEmail').value.trim();
+    const password = document.getElementById('registerPassword').value;
+    const errorEl = document.getElementById('authError');
+    try {
+      await createUserWithEmailAndPassword(window.firebaseApp.auth, email, password);
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  };
+
+  window.guestLogin = async () => {
+    const email = 'guest-' + Date.now() + '@local.play';
+    const password = 'guestpass';
+    try {
+      await createUserWithEmailAndPassword(window.firebaseApp.auth, email, password);
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  };
+
+  window.logout = async () => {
+    await signOut(window.firebaseApp.auth);
+  };
+
+  window.saveProgressToFirebase = async (uid, data) => {
+    try {
+      const ref = doc(window.firebaseApp.db, 'progress', uid);
+      await setDoc(ref, { ...data, updatedAt: Date.now() }, { merge: true });
+    } catch (e) {
+      console.warn('Gagal menyimpan progres:', e);
+    }
+  };
+
+  window.loadProgressFromFirebase = async (uid) => {
+    try {
+      const ref = doc(window.firebaseApp.db, 'progress', uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        state.unlockedLevels = Array.isArray(data.unlockedLevels) ? data.unlockedLevels : [1];
+        state.bestScores = typeof data.bestScores === 'object' ? data.bestScores : {};
+        saveProgress({ version: 1, unlockedLevels: state.unlockedLevels, bestScores: state.bestScores });
+        renderLevels();
+      } else {
+        const local = loadProgress();
+        state.unlockedLevels = local.unlockedLevels;
+        state.bestScores = local.bestScores || {};
+        renderLevels();
+      }
+    } catch (e) {
+      console.warn('Gagal memuat progres:', e);
+      const local = loadProgress();
+      state.unlockedLevels = local.unlockedLevels;
+      state.bestScores = local.bestScores || {};
+      renderLevels();
+    }
+  };
+
+  window.updateProgressData = () => {
+    const data = loadProgress();
+    data.unlockedLevels = state.unlockedLevels;
+    data.bestScores = state.bestScores;
+    saveProgress(data);
+    if (window.currentUser) {
+      saveProgressToFirebase(window.currentUser.uid, data);
+    }
+  };
+</script>
 
 <script>
 const STORAGE_KEY = 'flashcard-progress-v1';
@@ -734,6 +961,9 @@ function finishLevel() {
   data.unlockedLevels = state.unlockedLevels;
   data.bestScores = state.bestScores;
   saveProgress(data);
+  if (window.currentUser) {
+    saveProgressToFirebase(window.currentUser.uid, data);
+  }
 
   const emoji = document.getElementById('resultEmoji');
   const title = document.getElementById('resultTitle');
